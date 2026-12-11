@@ -2,12 +2,14 @@ use macroquad::prelude::*;
 
 const MOVEMENT_SPEED: f32 = 200.0;
 const BOOST_SPEED: f32 = 2.0;
+const BULLET_SPEED: f32 = 400.0;
 
 struct Shape {
     size: f32,
     speed: f32,
     x: f32,
     y: f32,
+    collided: bool,
 }
 
 impl Shape {
@@ -21,8 +23,8 @@ impl Shape {
 
     fn rect(&self) -> Rect {
         Rect {
-            x: self.x - self.size / 2.0,
-            y: self.y - self.size / 2.0,
+            x: self.x,
+            y: self.y,
             w: self.size,
             h: self.size,
         }
@@ -30,8 +32,8 @@ impl Shape {
 
     fn circle(&self) -> Circle {
         Circle {
-            x: self.x - self.size / 2.0,
-            y: self.y - self.size / 2.0,
+            x: self.x,
+            y: self.y,
             r: self.size / 2.0,
         }
     }
@@ -43,12 +45,14 @@ async fn main() {
 
     rand::srand(miniquad::date::now() as u64);
     let mut squares: Vec<Shape> = vec![];
+    let mut bullets: Vec<Shape> = vec![];
     let mut squares_bg: Vec<Shape> = vec![];
     let mut circle = Shape {
         size: 32.0,
         speed: MOVEMENT_SPEED,
         x: screen_width() / 2.0,
         y: screen_height() / 2.0,
+        collided: false,
     };
 
     loop {
@@ -87,6 +91,37 @@ async fn main() {
                 screen_height() - (circle.size / 2.0),
             );
 
+            //Bullet shooting
+            if is_key_pressed(KeyCode::Space) {
+                bullets.push(Shape {
+                    x: circle.x,
+                    y: circle.y,
+                    speed: circle.speed * 2.0,
+                    size: 5.0,
+                    collided: false,
+                });
+            }
+
+            for bullet in &mut bullets {
+                bullet.y -= bullet.speed * delta_time;
+            }
+
+            bullets.retain(|bullet| bullet.y > 0.0 - bullet.size / 2.0);
+
+            //Check if the square has been shot
+            for square in squares.iter_mut() {
+                for bullet in bullets.iter_mut() {
+                    if bullet.collides_with(square, true) {
+                        bullet.collided = true;
+                        square.collided = true;
+                    }
+                }
+            }
+
+            //Delete shooted squares and bullets
+            bullets.retain(|bullet| !bullet.collided);
+            squares.retain(|square| !square.collided);
+
             //Generate squares bg
             if rand::gen_range(0, 99) >= 90 {
                 let size = rand::gen_range(32.0, 64.0);
@@ -95,6 +130,7 @@ async fn main() {
                     speed: rand::gen_range(90.0, 180.0),
                     x: rand::gen_range(size / 2.0, screen_width()),
                     y: -size,
+                    collided: false,
                 })
             }
             //Generate squares
@@ -105,6 +141,7 @@ async fn main() {
                     speed: rand::gen_range(50.0, 150.0),
                     x: rand::gen_range(size / 2.0, screen_width() - size / 2.0),
                     y: -size,
+                    collided: false,
                 })
             }
 
@@ -139,10 +176,45 @@ async fn main() {
                     },
                 );
             }
+
+            for bullet in &bullets {
+                draw_circle(bullet.x, bullet.y, bullet.size / 2.0, RED);
+            }
+            //bullet collider
+            // for bullet in &bullets {
+            //     draw_circle_lines(
+            //         bullet.circle().x,
+            //         bullet.circle().y,
+            //         bullet.circle().r,
+            //         1.0,
+            //         BLUE,
+            //     );
+            // }
+
             draw_circle(circle.x, circle.y, circle.size / 2.0, YELLOW);
+            //circle collider
+            // draw_circle_lines(
+            //     circle.circle().x,
+            //     circle.circle().y,
+            //     circle.circle().r,
+            //     3.0,
+            //     BLUE,
+            // );
             for square in &squares {
                 draw_rectangle(square.x, square.y, square.size, square.size, GREEN);
             }
+            //squares collider
+            // for square in &squares {
+            //     draw_rectangle_lines(
+            //         square.rect().x,
+            //         square.rect().y,
+            //         square.rect().w,
+            //         square.rect().h,
+            //         3.0,
+            //         BLUE,
+            //     );
+            // }
+
             if squares
                 .iter()
                 .any(|square| circle.collides_with(square, true))
@@ -166,6 +238,7 @@ async fn main() {
         if gameover && is_key_pressed(KeyCode::Space) {
             squares.clear();
             squares_bg.clear();
+            bullets.clear();
             circle.x = screen_width() / 2.0;
             circle.y = screen_height() / 2.0;
             gameover = false;
