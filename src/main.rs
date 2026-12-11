@@ -43,6 +43,10 @@ impl Shape {
 async fn main() {
     let mut gameover: bool = false;
 
+    let reload_time: f64 = 0.5;
+    let mut can_shoot: bool = true;
+    let mut current_time = get_time();
+
     rand::srand(miniquad::date::now() as u64);
     let mut squares: Vec<Shape> = vec![];
     let mut bullets: Vec<Shape> = vec![];
@@ -91,15 +95,25 @@ async fn main() {
                 screen_height() - (circle.size / 2.0),
             );
 
+            //check if can shoot
+            if get_time() - current_time >= reload_time && can_shoot == false {
+                can_shoot = true;
+            }
+
             //Bullet shooting
-            if is_key_pressed(KeyCode::Space) {
-                bullets.push(Shape {
-                    x: circle.x,
-                    y: circle.y,
-                    speed: circle.speed * 2.0,
-                    size: 5.0,
-                    collided: false,
-                });
+            if can_shoot {
+                if is_key_down(KeyCode::Space) {
+                    bullets.push(Shape {
+                        x: circle.x,
+                        y: circle.y,
+                        speed: circle.speed * 2.0,
+                        size: 5.0,
+                        collided: false,
+                    });
+                    //reset reload
+                    can_shoot = false;
+                    current_time = get_time();
+                }
             }
 
             for bullet in &mut bullets {
